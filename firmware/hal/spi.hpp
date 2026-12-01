@@ -15,10 +15,18 @@ struct SpiConfig {
     SpiMode mode;
 };
 
-// Upper bound of one transaction. SPI is synchronous (it blocks while the bytes shift out),
-// but it never waits on an external event: 32 bytes at 10 MHz is about 26 us. The cap keeps
-// that worst case explicit (AGENTS.md: nothing blocks the critical path).
-constexpr size_t SPI_MAX_TRANSFER_BYTES = 32;
+// Upper bound of one transaction: one command byte + 32 data bytes. The largest frame we
+// need is a full nRF24L01 payload (32 bytes, TX-03), sent or read behind its command byte in
+// the SAME chip-select frame.
+// Rejected: 32 (a full payload would not fit). Rejected: including protocol/messages.hpp to
+// reuse RF_PAYLOAD_MAX_BYTES (ties a generic bus to the RF protocol; test_spi checks that
+// the two stay consistent).
+constexpr size_t SPI_COMMAND_BYTES = 1;
+constexpr size_t SPI_MAX_DATA_BYTES = 32;
+// SPI is synchronous (it blocks while the bytes shift out), but it never waits on an external
+// event: 33 bytes at 10 MHz is about 26 us. The cap keeps that worst case explicit
+// (AGENTS.md: nothing blocks the critical path). A slower device takes proportionally longer.
+constexpr size_t SPI_MAX_TRANSFER_BYTES = SPI_COMMAND_BYTES + SPI_MAX_DATA_BYTES;
 
 // The argument rules of ISpi::transfer(), in ONE place so every implementation (TeensySpi,
 // MockSpi) refuses exactly the same calls and the native tests cover the rule that runs on

@@ -3,14 +3,21 @@
 #include <unity.h>
 
 #include "hal/mock/mock_spi.hpp"
+#include "protocol/messages.hpp"
 
 using namespace hal;
+
+// A full RF payload plus its command byte must fit in one frame (TX-03).
+static_assert(SPI_MAX_TRANSFER_BYTES >= SPI_COMMAND_BYTES + protocol::RF_PAYLOAD_MAX_BYTES,
+              "an nRF24 full payload does not fit in one SPI transfer");
 
 namespace {
 // ICM-42688-P: WHO_AM_I register, read = address | 0x80 (TST-01.IMU-1).
 constexpr uint8_t REG_WHO_AM_I = 0x75;
 constexpr uint8_t SPI_READ_FLAG = 0x80;
 constexpr uint8_t WHO_AM_I_ICM42688 = 0x47;
+// nRF24L01 command that writes the TX payload.
+constexpr uint8_t NRF24_W_TX_PAYLOAD = 0xA0;
 
 // Minimal fake ICM-42688: answers a WHO_AM_I read, zeros for the rest.
 // Byte 0 is the address phase (rx is don't-care), byte 1 is the data phase.
@@ -101,7 +108,22 @@ void test_max_length_transfer_is_accepted() {
     TEST_ASSERT_TRUE(spi.transfer(tx, nullptr, SPI_MAX_TRANSFER_BYTES));
 }
 
-void test_not_begun_device_refuses_everything() {
+void test_full_rf_payload_with_command_goes_in_one_frame() {
+    // TX-03: 32 payload bytes behind the command byte, same chip-select frame.
+    MockSpi spi;
+    uint8_t frame[SPI_COMMAND_BYTES + protocol::RF_PAYLOAD_MAX_BYTES] = {NRF24_W_TX_PAYLOAD};
+    for (size_t i = SPI_COMMAND_BYTES; i < sizeof(frame); i++) {
+        frame[i] = static_cast<uint8_t>(i);
+    }
+
+    TEST_ASSERT_TRUE(spi.transfer(frame, nullptr, sizeof(frame)));
+
+    TEST_ASSERT_EQUAL_UINT(1, spi.transactionCount());
+    TEST_ASSERT_EQUAL_UINT(sizeof(frame), spi.transactionAt(0).len);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(frame, spi.transactionAt(0).tx, sizeof(frame));
+}
+
+void test_not_begun_device_refuses_everything_until_begun() {
     MockSpi spi;
     spi.setBegun(false);
     uint8_t rx[1];
