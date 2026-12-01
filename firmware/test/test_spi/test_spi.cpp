@@ -83,6 +83,18 @@ void test_invalid_calls_are_refused_and_leave_no_trace() {
     TEST_ASSERT_EQUAL_UINT8(0xEE, rx[0]);  // rx untouched on failure
 }
 
+void test_transfer_argument_rule_shared_by_all_implementations() {
+    // The rule TeensySpi and MockSpi both call; tested directly because TeensySpi cannot
+    // run on a PC.
+    uint8_t buffer[1] = {};
+    TEST_ASSERT_TRUE(isValidTransfer(buffer, nullptr, 1));
+    TEST_ASSERT_TRUE(isValidTransfer(nullptr, buffer, 1));
+    TEST_ASSERT_TRUE(isValidTransfer(buffer, buffer, SPI_MAX_TRANSFER_BYTES));
+    TEST_ASSERT_FALSE(isValidTransfer(buffer, buffer, 0));
+    TEST_ASSERT_FALSE(isValidTransfer(buffer, buffer, SPI_MAX_TRANSFER_BYTES + 1));
+    TEST_ASSERT_FALSE(isValidTransfer(nullptr, nullptr, 1));
+}
+
 void test_max_length_transfer_is_accepted() {
     MockSpi spi;
     uint8_t tx[SPI_MAX_TRANSFER_BYTES] = {};
@@ -135,14 +147,14 @@ void test_queued_response_has_priority_over_responder() {
     TEST_ASSERT_EQUAL_UINT8(0x99, rx[1]);  // a test can simulate a wrong chip
 }
 
-void test_injected_failure_returns_false_then_recovers() {
+void test_injected_refusal_returns_false_then_recovers() {
     MockSpi spi;
     uint8_t rx[1];
-    spi.failNextTransfers(2);
+    spi.refuseNextTransfers(2);
 
     TEST_ASSERT_FALSE(spi.transfer(nullptr, rx, 1));
     TEST_ASSERT_FALSE(spi.transfer(nullptr, rx, 1));
-    TEST_ASSERT_EQUAL_UINT(0, spi.transactionCount());  // a failed bus fault leaves no frame
+    TEST_ASSERT_EQUAL_UINT(0, spi.transactionCount());  // a refused call leaves no frame
     TEST_ASSERT_TRUE(spi.transfer(nullptr, rx, 1));
     TEST_ASSERT_EQUAL_UINT(1, spi.transactionCount());
 }
@@ -154,11 +166,12 @@ int main() {
     RUN_TEST(test_empty_queue_reads_zeros);
     RUN_TEST(test_null_tx_sends_zeros_and_null_rx_is_accepted);
     RUN_TEST(test_invalid_calls_are_refused_and_leave_no_trace);
+    RUN_TEST(test_transfer_argument_rule_shared_by_all_implementations);
     RUN_TEST(test_max_length_transfer_is_accepted);
     RUN_TEST(test_not_begun_device_refuses_everything);
     RUN_TEST(test_history_overflow_is_flagged);
     RUN_TEST(test_responder_serves_a_fake_chip_who_am_i);
     RUN_TEST(test_queued_response_has_priority_over_responder);
-    RUN_TEST(test_injected_failure_returns_false_then_recovers);
+    RUN_TEST(test_injected_refusal_returns_false_then_recovers);
     return UNITY_END();
 }
