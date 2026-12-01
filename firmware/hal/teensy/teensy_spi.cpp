@@ -36,12 +36,11 @@ void TeensySpi::begin() {
 }
 
 bool TeensySpi::transfer(const uint8_t* tx, uint8_t* rx, size_t len) {
-    if (!begun_ || len == 0 || len > SPI_MAX_TRANSFER_BYTES) return false;
-    if (tx == nullptr && rx == nullptr) return false;
+    if (!begun_ || !isValidTransfer(tx, rx, len)) return false;
 
     // beginTransaction() applies THIS device's clock and mode, so devices with different
-    // settings can share the bus. Rejected: configuring the bus once globally (the ICM-42688
-    // in mode 3 and the nRF24 in mode 0 would corrupt each other).
+    // settings can share the bus. Rejected: configuring the bus once globally (devices that
+    // need different modes or clocks would corrupt each other).
     bus_.beginTransaction(SPISettings(config_.clock_hz, MSBFIRST, toArduinoMode(config_.mode)));
     digitalWrite(cs_pin_, LOW);
     // Teensy 4 SPIClass::transfer(buf, retbuf, count) (libraries/SPI/SPI.cpp, LPSPI version)
