@@ -47,7 +47,7 @@ Example: "Telemetry to the control Teensy rides in the nRF24 ack payload instead
 ```
 firmware/src/
   communication/   HAL: bus interfaces (spi, i2c, can, uart, pwm, gpio) + Teensy impl + mocks
-  sensors/         Chip drivers (load_cell, imu, power_module, esc, nrf24), built on the HAL
+  sensors/         Chip drivers (load_cell, imu, power_module, esc), built on the HAL
   protocol/        Structs and enums from messages.md; header-only, shared
   safety/          State machine, link watchdog, shutdown conditions
   logging/         SD log
