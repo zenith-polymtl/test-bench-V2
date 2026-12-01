@@ -26,10 +26,6 @@ public:
 
     bool transfer(const uint8_t* tx, uint8_t* rx, size_t len) override {
         if (!begun_ || !isValidTransfer(tx, rx, len)) return false;
-        if (refuse_count_ > 0) {  // injected refusal: nothing happened on the "wire"
-            refuse_count_--;
-            return false;
-        }
 
         uint8_t sent[SPI_MAX_TRANSFER_BYTES] = {};
         if (tx != nullptr) memcpy(sent, tx, len);
@@ -70,11 +66,11 @@ public:
         responder_ctx_ = ctx;
     }
 
-    // The next `count` valid transfers are refused (return false), to test how a driver
-    // handles it (SUR-04). To simulate a dead chip, queue bad bytes instead.
-    void refuseNextTransfers(unsigned count) { refuse_count_ = count; }
-
-    // false = device not begun: every transfer is refused.
+    // false = device not begun: every transfer is refused. This is the only refusal of a
+    // valid call the real implementation can produce.
+    // A dead or unplugged chip is NOT a refusal (transfer() still returns true): simulate it
+    // with bad bytes, 0x00 (nothing queued) or 0xFF (queued or from a responder), to test how
+    // a driver rejects them (SUR-04).
     void setBegun(bool begun) { begun_ = begun; }
 
     void clearHistory() {
@@ -113,7 +109,6 @@ private:
     size_t queue_size_ = 0;
     Responder responder_ = nullptr;
     void* responder_ctx_ = nullptr;
-    unsigned refuse_count_ = 0;
 };
 
 }  // namespace hal

@@ -126,10 +126,15 @@ void test_full_rf_payload_with_command_goes_in_one_frame() {
 void test_not_begun_device_refuses_everything_until_begun() {
     MockSpi spi;
     spi.setBegun(false);
-    uint8_t rx[1];
+    uint8_t rx[1] = {0xEE};
 
     TEST_ASSERT_FALSE(spi.transfer(nullptr, rx, 1));
-    TEST_ASSERT_EQUAL_UINT(0, spi.transactionCount());
+    TEST_ASSERT_EQUAL_UINT(0, spi.transactionCount());  // a refused call leaves no frame
+    TEST_ASSERT_EQUAL_UINT8(0xEE, rx[0]);               // and leaves rx untouched
+
+    spi.setBegun(true);
+    TEST_ASSERT_TRUE(spi.transfer(nullptr, rx, 1));
+    TEST_ASSERT_EQUAL_UINT(1, spi.transactionCount());
 }
 
 void test_history_overflow_is_flagged() {
@@ -169,18 +174,6 @@ void test_queued_response_has_priority_over_responder() {
     TEST_ASSERT_EQUAL_UINT8(0x99, rx[1]);  // a test can simulate a wrong chip
 }
 
-void test_injected_refusal_returns_false_then_recovers() {
-    MockSpi spi;
-    uint8_t rx[1];
-    spi.refuseNextTransfers(2);
-
-    TEST_ASSERT_FALSE(spi.transfer(nullptr, rx, 1));
-    TEST_ASSERT_FALSE(spi.transfer(nullptr, rx, 1));
-    TEST_ASSERT_EQUAL_UINT(0, spi.transactionCount());  // a refused call leaves no frame
-    TEST_ASSERT_TRUE(spi.transfer(nullptr, rx, 1));
-    TEST_ASSERT_EQUAL_UINT(1, spi.transactionCount());
-}
-
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_transfer_records_exactly_one_transaction);
@@ -190,10 +183,10 @@ int main() {
     RUN_TEST(test_invalid_calls_are_refused_and_leave_no_trace);
     RUN_TEST(test_transfer_argument_rule_shared_by_all_implementations);
     RUN_TEST(test_max_length_transfer_is_accepted);
-    RUN_TEST(test_not_begun_device_refuses_everything);
+    RUN_TEST(test_full_rf_payload_with_command_goes_in_one_frame);
+    RUN_TEST(test_not_begun_device_refuses_everything_until_begun);
     RUN_TEST(test_history_overflow_is_flagged);
     RUN_TEST(test_responder_serves_a_fake_chip_who_am_i);
     RUN_TEST(test_queued_response_has_priority_over_responder);
-    RUN_TEST(test_injected_refusal_returns_false_then_recovers);
     return UNITY_END();
 }
