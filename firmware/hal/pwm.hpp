@@ -21,9 +21,12 @@ struct PwmConfig {
 // Shared by the mock and the Teensy implementation, so both refuse the same configs.
 // min_pulse_us must be at least 1: pulseUs() == 0 then unambiguously means "no output".
 constexpr bool isValidPwmConfig(const PwmConfig& c) {
-    return c.frequency_hz > 0 && c.min_pulse_us >= 1 && c.min_pulse_us <= c.max_pulse_us &&
-           c.initial_pulse_us >= c.min_pulse_us && c.initial_pulse_us <= c.max_pulse_us &&
-           // The widest pulse must fit in the period, otherwise the output is stuck high.
+    return c.frequency_hz > 0 
+        && c.min_pulse_us >= 1 
+        && c.min_pulse_us <= c.max_pulse_us 
+        && c.initial_pulse_us >= c.min_pulse_us 
+        && c.initial_pulse_us <= c.max_pulse_us 
+        && // The widest pulse must fit in the period, otherwise the output is stuck high.
            c.max_pulse_us < 1000000u / c.frequency_hz;
 }
 
