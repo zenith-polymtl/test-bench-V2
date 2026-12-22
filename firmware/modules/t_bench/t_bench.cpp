@@ -2,15 +2,26 @@
 
 namespace t_bench {
   void Tbench::setup() {
+    log_uart_.begin(LOG_BAUD_BPS);   // first, so the lines below can leave
+
     radio_wired_ = pins::isAssigned(pins::NRF_CS)
                && pins::isAssigned(pins::NRF_CE);
-    if (!radio_wired_) return;
+    if (!radio_wired_) {
+      LOG_WARN(logger_, "nRF24 pins unassigned, radio disabled");
+      return;
+    }
 
     nrf_spi_.begin();
-    radio_.begin();
+    if (radio_.begin()) LOG_INFO(logger_, "nRF24 ready");
+    else LOG_ERROR(logger_, "nRF24 not detected, check the wiring");
   }
 
   void Tbench::poll() {
+      pollRadio();
+      logger_.flush();   // logging comes last in the loop
+  }
+
+  void Tbench::pollRadio() {
       if (!radio_wired_) return;
       radio_.poll();   
 
@@ -20,7 +31,10 @@ namespace t_bench {
       // TODO: scan all n frames for CMD_KILL here, before handling any other
 
       for (size_t i = 0; i < n; i++) {
-          if (frames[i].len != sizeof(protocol::CmdStart)) continue;
+          if (frames[i].len != sizeof(protocol::CmdStart)) {
+              LOG_WARN(logger_, "dropped frame with unexpected length %u", static_cast<unsigned>(frames[i].len));
+              continue;
+          }
 
           protocol::CmdStart msg;
           memcpy(&msg, frames[i].data, sizeof(msg));
@@ -31,7 +45,10 @@ namespace t_bench {
   }
 
   void Tbench::onFrame() {
+    LOG_INFO(logger_, "CMD_START received");
     self_test_.poll(result_);
+    LOG_INFO(logger_, "self-test %s (fail_mask=0x%04x)", result_.passed ? "passed" : "FAILED",
+             static_cast<unsigned>(result_.fail_mask));
 
     protocol::HskResp resp{};
     resp.type          = static_cast<uint8_t>(protocol::MsgType::HSK_RESP);
@@ -46,6 +63,9 @@ namespace t_bench {
     // TODO: queueAckPayload() can refuse (too early, already queued, TX FIFO full) and
     // HSK_RESP is only sent once, so a refusal loses it. Keep resp in a member and retry
     // every loop until it returns true.
-    radio_.queueAckPayload(&resp, sizeof(resp));
+    if (radio_.queueAckPayload(&resp, sizeof(resp)))
+      LOG_INFO(logger_, "HSK_RESP queued (state=%u)", static_cast<unsigned>(resp.state));
+    else
+      LOG_WARN(logger_, "HSK_RESP refused by the radio, reply lost");
   }
 }
