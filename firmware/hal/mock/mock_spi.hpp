@@ -25,12 +25,7 @@ public:
     static constexpr size_t QUEUE_MAX = 8;
 
     bool transfer(const uint8_t* tx, uint8_t* rx, size_t len) override {
-        if (!begun_ || len == 0 || len > SPI_MAX_TRANSFER_BYTES) return false;
-        if (tx == nullptr && rx == nullptr) return false;
-        if (fail_count_ > 0) {  // injected bus fault: nothing happened on the "wire"
-            fail_count_--;
-            return false;
-        }
+        if (!begun_ || !isValidTransfer(tx, rx, len)) return false;
 
         uint8_t sent[SPI_MAX_TRANSFER_BYTES] = {};
         if (tx != nullptr) memcpy(sent, tx, len);
@@ -71,10 +66,11 @@ public:
         responder_ctx_ = ctx;
     }
 
-    // The next `count` transfers return false (bus fault), to test the SUR-04 path.
-    void failNextTransfers(unsigned count) { fail_count_ = count; }
-
-    // false = device not begun: every transfer is refused.
+    // false = device not begun: every transfer is refused. This is the only refusal of a
+    // valid call the real implementation can produce.
+    // A dead or unplugged chip is NOT a refusal (transfer() still returns true): simulate it
+    // with bad bytes, 0x00 (nothing queued) or 0xFF (queued or from a responder), to test how
+    // a driver rejects them (SUR-04).
     void setBegun(bool begun) { begun_ = begun; }
 
     void clearHistory() {
@@ -113,7 +109,6 @@ private:
     size_t queue_size_ = 0;
     Responder responder_ = nullptr;
     void* responder_ctx_ = nullptr;
-    unsigned fail_count_ = 0;
 };
 
 }  // namespace hal
