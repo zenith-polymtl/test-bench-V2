@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string.h>
+
 #include "hal/nrf24.hpp"
 #include "hal/clock.hpp"
 #include "protocol/messages.hpp"
@@ -27,7 +29,7 @@ namespace t_control {
             const nrf24::TxResult result = radio_.update(ack, has_ack);
             if (result == nrf24::TxResult::Delivered && has_ack) {
                 LOG_INFO(logger_, "handshake: reply received (%u bytes)", static_cast<unsigned>(ack.len));
-                handleAck();
+                handleAck(ack);
             } else if (result == nrf24::TxResult::Failed) {
                 LOG_WARN(logger_, "handshake: CMD_START not acked, repeating");
             }
@@ -44,8 +46,44 @@ namespace t_control {
         }
 
     private:
-        // TODO: type, length, fw_version, state checks as before
-        void static handleAck() {}
+        // Reads the reply to CMD_START (HSK-01, messages.md 4.2). Anything that is not a
+        // well-formed HSK_RESP is ignored and the handshake keeps waiting. A well-formed one
+        // ends it: Done if the bench is ready, Failed otherwise.
+        void handleAck(const nrf24::Frame& ack) {
+            if (ack.len != sizeof(protocol::HskResp)) {
+                LOG_WARN(logger_, "handshake: reply ignored, unexpected length %u", static_cast<unsigned>(ack.len));
+                return;
+            }
+            protocol::HskResp resp;
+            memcpy(&resp, ack.data, sizeof(resp));
+            if (resp.type != static_cast<uint8_t>(protocol::MsgType::HSK_RESP)) {
+                LOG_WARN(logger_, "handshake: reply ignored, type 0x%02x is not HSK_RESP", static_cast<unsigned>(resp.type));
+                return;
+            }
+
+            // Other formats cannot be trusted, so refuse to continue (messages.md 4.2).
+            if (resp.fw_version != protocol::PROTOCOL_VERSION) {
+                LOG_ERROR(logger_, "handshake: bench fw_version %u, ours %u",
+                          static_cast<unsigned>(resp.fw_version), static_cast<unsigned>(protocol::PROTOCOL_VERSION));
+                state_ = HandshakeState::Failed;
+                return;
+            }
+
+            // Fail-safe (SUR-04): only a clean LINK counts as ready. SHUTDOWN is a refusal or a
+            // failed self-test; LINK together with failed checks is contradictory, so invalid.
+            const bool ready = resp.state == static_cast<uint8_t>(protocol::SystemState::LINK)
+                            && resp.selftest_fail == 0;
+            if (ready) {
+                LOG_INFO(logger_, "handshake: bench ready (cells=%u, voltage=%u x 0.01 V)",
+                         static_cast<unsigned>(resp.cells), static_cast<unsigned>(resp.voltage));
+                state_ = HandshakeState::Done;
+            } else {
+                LOG_ERROR(logger_, "handshake: bench refused (state=%u, error=0x%04x, failed checks=0x%04x)",
+                          static_cast<unsigned>(resp.state), static_cast<unsigned>(resp.error_code),
+                          static_cast<unsigned>(resp.selftest_fail));
+                state_ = HandshakeState::Failed;
+            }
+        }
         nrf24::Transmitter& radio_;
         hal::IClock& clock_;
         logging::Logger& logger_;
