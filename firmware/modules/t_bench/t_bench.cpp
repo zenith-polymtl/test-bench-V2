@@ -18,6 +18,7 @@ namespace t_bench {
 
   void Tbench::poll() {
       pollRadio();
+      trySendResp();
       logger_.flush();   // logging comes last in the loop
   }
 
@@ -60,12 +61,35 @@ namespace t_bench {
     resp.fw_version    = protocol::PROTOCOL_VERSION;
     resp.voltage       = result_.voltage;
 
-    // TODO: queueAckPayload() can refuse (too early, already queued, TX FIFO full) and
-    // HSK_RESP is only sent once, so a refusal loses it. Keep resp in a member and retry
-    // every loop until it returns true.
-    if (radio_.queueAckPayload(&resp, sizeof(resp)))
-      LOG_INFO(logger_, "HSK_RESP queued (state=%u)", static_cast<unsigned>(resp.state));
-    else
-      LOG_WARN(logger_, "HSK_RESP refused by the radio, reply lost");
+    // Handed to the radio by trySendResp(), which retries if the radio refuses. A new
+    // CMD_START replaces a reply still waiting: the controller repeating it means it is
+    // still waiting for the answer, so the latest one is the one to send.
+    pending_resp_ = resp;
+    resp_pending_ = true;
+    resp_refusal_logged_ = false;
+    resp_pending_since_ms_ = clock_.nowMs();
+  }
+
+  // Called every loop(). queueAckPayload() can refuse (too early, already queued, TX FIFO
+  // full) and the reply is sent only once, so a refusal must not lose it. Retried until the
+  // radio accepts it, but no longer than HSK_RESP_RETRY_WINDOW_MS.
+  void Tbench::trySendResp() {
+    if (!resp_pending_) return;
+
+    if (radio_.queueAckPayload(&pending_resp_, sizeof(pending_resp_))) {
+      LOG_INFO(logger_, "HSK_RESP queued (state=%u)", static_cast<unsigned>(pending_resp_.state));
+      resp_pending_ = false;
+      return;
+    }
+
+    if (!resp_refusal_logged_) {   // once, not at every loop pass
+      LOG_WARN(logger_, "HSK_RESP refused by the radio, retrying");
+      resp_refusal_logged_ = true;
+    }
+    if (clock_.nowMs() - resp_pending_since_ms_ >= HSK_RESP_RETRY_WINDOW_MS) {   // unsigned subtraction
+      LOG_ERROR(logger_, "HSK_RESP dropped after %u ms, the radio kept refusing it",
+                static_cast<unsigned>(HSK_RESP_RETRY_WINDOW_MS));
+      resp_pending_ = false;
+    }
   }
 }

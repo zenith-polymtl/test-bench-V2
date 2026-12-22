@@ -19,6 +19,13 @@ namespace t_bench {
   // Baud rate of the debug log. Provisional: not a requirement, any rate the adapter supports.
   constexpr uint32_t LOG_BAUD_BPS = 115200;
 
+  // How long a refused HSK_RESP keeps being retried before it is dropped. Provisional: the
+  // handshake timeout is an open point (ABT-01, à confirmer); 500 ms is 10 command periods.
+  // Chosen: a time bound, because one loop() pass lasts microseconds, so a count of attempts
+  // would run out almost at once. Rejected: retrying forever, a stale reply could leave much
+  // later and describe a state that no longer holds.
+  constexpr uint32_t HSK_RESP_RETRY_WINDOW_MS = 500;
+
   class Tbench {
     public:
       void setup();
@@ -40,7 +47,14 @@ namespace t_bench {
       hal::TeensySpi nrf_spi_{SPI1, pins::NRF_CS, nrf24::SPI_CONFIG};
       nrf24::Receiver radio_{nrf_spi_, gpio_, clock_, pins::NRF_CE}; 
       
+      // HSK_RESP waiting for the radio to accept it (see trySendResp()).
+      protocol::HskResp pending_resp_ = {};
+      bool resp_pending_ = false;
+      bool resp_refusal_logged_ = false;
+      uint32_t resp_pending_since_ms_ = 0;
+
       void pollRadio();
+      void trySendResp();
       void onFrame();
   };
 }
