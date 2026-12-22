@@ -46,7 +46,7 @@ void test_begin_configures_the_link() {
 
     TEST_ASSERT_EQUAL_HEX8(0x0F, b.chip.regs[reg::CONFIG]);      // CRC 2 bytes, up, PRX
     TEST_ASSERT_EQUAL_HEX8(0x5F, b.chip.regs[reg::SETUP_RETR]);  // ARD 1500 us, ARC 15
-    TEST_ASSERT_EQUAL_UINT8(76, b.chip.regs[reg::RF_CH]);
+    TEST_ASSERT_EQUAL_UINT8(DEFAULT_CONFIG.channel, b.chip.regs[reg::RF_CH]);
     TEST_ASSERT_EQUAL_HEX8(0x06, b.chip.regs[reg::FEATURE]);
     TEST_ASSERT_EQUAL_HEX8(0x01, b.chip.regs[reg::DYNPD]);
     TEST_ASSERT_EQUAL_UINT8_ARRAY(DEFAULT_CONFIG.address, b.chip.rx_addr_p0, ADDRESS_BYTES);
@@ -125,6 +125,14 @@ void test_config_breaking_tx04_is_refused() {
     Config bad_channel = DEFAULT_CONFIG;
     bad_channel.channel = CHANNEL_MAX + 1;
     TEST_ASSERT_FALSE(isValidConfig(bad_channel));
+    bad_channel.channel = CHANNEL_ISM_MAX + 1;  // accepted by the chip, may leave the band
+    TEST_ASSERT_FALSE(isValidConfig(bad_channel));
+    bad_channel.channel = CHANNEL_ISM_MAX;
+    TEST_ASSERT_TRUE(isValidConfig(bad_channel));
+    bad_channel.channel = CHANNEL_ISM_MIN - 1;  // starts below 2400 MHz at 2 Mbps
+    TEST_ASSERT_FALSE(isValidConfig(bad_channel));
+    bad_channel.channel = CHANNEL_ISM_MIN;
+    TEST_ASSERT_TRUE(isValidConfig(bad_channel));
 
     Bench b;
     Receiver radio(b.spi, b.gpio, b.clock, PIN_CE, slow);
@@ -337,6 +345,22 @@ void test_silent_chip_times_out() {
     TEST_ASSERT_EQUAL(TxResult::Idle, radio.update(ack, has_ack));
 }
 
+void test_debug_snapshot_reads_the_link_registers() {
+    Bench b;
+    Transmitter radio(b.spi, b.gpio, b.clock, PIN_CE);
+    startUp(b, radio);
+    b.chip.regs[reg::OBSERVE_TX] = 0x3F;  // 3 lost, 15 retries
+    b.chip.regs[reg::RPD] = 1;
+
+    DebugSnapshot d{};
+    TEST_ASSERT_TRUE(radio.readDebugSnapshot(d));
+    TEST_ASSERT_EQUAL_HEX8(0x3F, d.observe_tx);
+    TEST_ASSERT_EQUAL_HEX8(1, d.rpd);
+    TEST_ASSERT_EQUAL_UINT8(DEFAULT_CONFIG.channel, d.rf_ch);
+    TEST_ASSERT_EQUAL_HEX8(0x01, d.en_aa);
+    TEST_ASSERT_BITS_HIGH(bits::PWR_UP, d.config);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_begin_configures_the_link);
@@ -358,5 +382,6 @@ int main() {
     RUN_TEST(test_max_retries_flushes_before_clearing_and_never_resends);
     RUN_TEST(test_send_is_refused_while_a_packet_is_in_flight);
     RUN_TEST(test_silent_chip_times_out);
+    RUN_TEST(test_debug_snapshot_reads_the_link_registers);
     return UNITY_END();
 }

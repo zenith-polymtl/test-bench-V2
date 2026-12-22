@@ -41,7 +41,21 @@ constexpr size_t PAYLOAD_MAX_BYTES = 32;  // TX-03
 constexpr size_t ADDRESS_BYTES = 5;
 constexpr size_t FIFO_DEPTH = 3;  // RX and TX FIFOs
 constexpr uint8_t PIPE = 0;
-constexpr uint8_t CHANNEL_MAX = 125;
+constexpr uint8_t CHANNEL_MAX = 125;  // what the chip accepts
+// Channels whose signal stays inside the 2.4 GHz ISM band (2400-2483.5 MHz) at every data
+// rate: at 2 Mbps the signal is ~2 MHz wide, so channel 2 spans 2401-2403 MHz and channel 81
+// 2480-2482 MHz. Channels 0..1 and 82..125 may spill out of the band: isValidConfig()
+// refuses them. Rejected: 0..83 (83 at 2 Mbps reaches 2484 MHz, 0 starts below 2400 MHz).
+constexpr uint8_t CHANNEL_ISM_MIN = 2;
+constexpr uint8_t CHANNEL_ISM_MAX = 81;
+// Channel (à confirmer: not specified by the documents). 76 = 2476 MHz.
+// Chosen from a carrier scan at the bench (tools/rf24_check "scan", 2026-12-22): channels
+// 72..78 were the quietest window of the band (0 % of the time >= -64 dBm), between Wi-Fi
+// channel 11 (busy up to channel 71) and Bluetooth LE advertising channel 39 (2480 MHz, busy
+// on 79..81). 76 is in its middle. Rejected: 80 (tried briefly: it IS BLE channel 39,
+// measured busy); channels below 72 (Wi-Fi 1, 6 and 11, measured busy); 82..83 (band edge).
+// Re-scan where the bench is used: tools/link_matrix.py prints a noise baseline.
+constexpr uint8_t DEFAULT_CHANNEL = 76;
 static_assert(PAYLOAD_MAX_BYTES == hal::SPI_MAX_DATA_BYTES,
               "a full payload must fit in one SPI frame behind its command byte");
 
@@ -76,10 +90,12 @@ struct Config {
 // ALL PROVISIONAL (à confirmer): none of these is fixed by the documents yet.
 constexpr Config DEFAULT_CONFIG{
     {'Z', 'N', 'T', 'R', 'F'},  // pipe address: open point, messages.md section 8
-    76,                         // channel: not specified (RF24 default)
+    DEFAULT_CHANNEL,            // see DEFAULT_CHANNEL
     DataRate::Mbps1,            // not specified (RF24 default)
-    // Not specified (RF24 default). Modules with an amplifier draw current peaks at Max:
-    // check the 3.3 V supply on the bench.
+    // Not specified (RF24 default). Max draws the most current: on the bench, Max decoded
+    // ~10x fewer packets than Low (0.3 % vs 1.6-4.4 %), a sign of a marginal 3.3 V supply
+    // at the module. Kept at Max until the supply is fixed and the link measured again
+    // (tools/link_matrix.py), not lowered to hide the fault.
     PaLevel::Max,
     5,   // ARD 1500 us: open point (SRS commandes section 9), example accepted by TX-04
     15,  // ARC 15: same
@@ -102,7 +118,8 @@ constexpr uint32_t worstCaseTxUs(const Config& c) {
 // depending on the data rate and the reply size (datasheet, from memory; RF24 documents no
 // figure). Too short an ARD would lose replies, so check it before lowering the default.
 constexpr bool isValidConfig(const Config& c) {
-    return c.channel <= CHANNEL_MAX && c.retry_delay_steps <= 15 && c.retry_count <= 15 &&
+    return c.channel >= CHANNEL_ISM_MIN && c.channel <= CHANNEL_ISM_MAX &&
+           c.retry_delay_steps <= 15 && c.retry_count <= 15 &&
            worstCaseTxUs(c) < COMMAND_PERIOD_US;  // TX-04
 }
 static_assert(isValidConfig(DEFAULT_CONFIG), "default radio config breaks TX-04");
@@ -111,6 +128,20 @@ static_assert(isValidConfig(DEFAULT_CONFIG), "default radio config breaks TX-04"
 struct Frame {
     uint8_t data[PAYLOAD_MAX_BYTES];
     uint8_t len;
+};
+
+// Raw registers read for debugging the link (test purposes): which side fails, and how.
+struct DebugSnapshot {
+    uint8_t config;       // PRIM_RX, PWR_UP, CRC
+    uint8_t rf_ch;
+    uint8_t rf_setup;     // data rate, PA level
+    uint8_t status;
+    uint8_t fifo_status;  // TX / RX FIFO empty / full
+    uint8_t observe_tx;   // lost packets (7:4) and retries of the last packet (3:0)
+    uint8_t rpd;          // 1: carrier seen on the channel during the last RX
+    uint8_t en_aa;
+    uint8_t feature;
+    uint8_t dynpd;
 };
 
 // ---------------------------------------------------------------------------
@@ -135,6 +166,10 @@ public:
     // brown-out, unplugged, ...): a reset chip is silently deaf, so the caller should check
     // periodically, treat false as invalid data (SUR-04) and call begin() again.
     bool verifyChip();
+
+    // Reads the registers of DebugSnapshot (a few short SPI frames, no wait). For logs only:
+    // nothing in the link logic depends on it. False if a read was refused.
+    bool readDebugSnapshot(DebugSnapshot& out);
 
 protected:
     enum class Role : uint8_t { Receiver, Transmitter };

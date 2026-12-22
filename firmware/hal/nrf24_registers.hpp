@@ -32,6 +32,8 @@ constexpr uint8_t SETUP_RETR = 0x04;
 constexpr uint8_t RF_CH = 0x05;
 constexpr uint8_t RF_SETUP = 0x06;
 constexpr uint8_t STATUS = 0x07;
+constexpr uint8_t OBSERVE_TX = 0x08;  // PLOS_CNT (lost packets, bits 7:4) | ARC_CNT (retries, 3:0)
+constexpr uint8_t RPD = 0x09;         // bit 0: a carrier >= -64 dBm was seen during the last RX
 constexpr uint8_t RX_ADDR_P0 = 0x0A;
 constexpr uint8_t TX_ADDR = 0x10;
 constexpr uint8_t FIFO_STATUS = 0x17;
