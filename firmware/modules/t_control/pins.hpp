@@ -1,6 +1,7 @@
 #pragma once
 // Pin map of the CONTROL Teensy (operator interface). The nRF24 pins come from the team's pin
-// table (not yet checked on the board); every other value is a placeholder (à confirmer).
+// table, checked against the real wiring (CE differs, see below); every other value is a
+// placeholder (à confirmer).
 //
 // Choices (AGENTS.md: "Document implementation choices")
 //   Chosen: one `constexpr uint8_t` per signal, in one header per board.
@@ -26,7 +27,12 @@ constexpr bool isAssigned(uint8_t pin) { return pin < hal::GPIO_PIN_COUNT; }
 // --- nRF24L01 (SPI bus, see hal/nrf24.hpp) ---------------------------------------------
 // SPI1 bus (MOSI 26, SCK 27, MISO 39), chosen in the module, not listed here.
 constexpr uint8_t NRF_CS = 38;  // CSN, from the pin table
-constexpr uint8_t NRF_CE = 23;  // from the pin table
+// The pin table said 23, but nothing is wired to 23 on the control board: CE is on 36, like
+// the sensor board. Follows the real wiring; the pin table must be updated to match.
+constexpr uint8_t NRF_CE = 36;
+// SPI1 reads on pin 39, its ALTERNATE MISO: the default is pin 1. Passed to TeensySpi,
+// which selects it (teensy_spi.hpp). Every device on SPI1 must use the same value.
+constexpr uint8_t SPI1_MISO = 39;  // from the pin table
 // No IRQ pin: the driver polls STATUS over SPI.
 
 // --- Operator inputs ----------------------------------------------------------------
