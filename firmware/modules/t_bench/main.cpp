@@ -1,8 +1,36 @@
-#include "t_bench.hpp"
+#include <Arduino.h>
+#include <SPI.h>
 
-t_bench::Tbench bench;
+#include "t_bench.hpp"
+#include "hal/teensy/teensy_clock.hpp"
+#include "hal/teensy/teensy_gpio.hpp"
+#include "hal/teensy/teensy_spi.hpp"
+#include "hal/teensy/teensy_uart.hpp"
+#include "logging/serial_sink.hpp"
+
+namespace {
+  hal::TeensyClock teensy_clock;
+  hal::TeensyGpio teensy_gpio;
+  hal::TeensySpi nrf_spi{SPI1, t_bench::pins::NRF_CS, nrf24::SPI_CONFIG};
+  nrf24::Receiver radio{nrf_spi, teensy_gpio, teensy_clock, t_bench::pins::NRF_CE};
+
+  hal::TeensyUart log_uart{Serial3};
+  logging::SerialSink log_sink{log_uart};
+  logging::Logger logger{teensy_clock, log_sink};
+
+  t_bench::StubSelfTest self_test;
+
+  t_bench::Tbench bench{radio, teensy_clock, logger, self_test};
+}
 
 void setup() {
+  log_uart.begin(t_bench::LOG_BAUD_BPS);
+
+  if (t_bench::pins::isAssigned(t_bench::pins::NRF_CS)
+      && t_bench::pins::isAssigned(t_bench::pins::NRF_CE)) {
+    nrf_spi.begin();
+  }
+
   bench.setup();
 }
 
