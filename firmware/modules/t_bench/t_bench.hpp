@@ -25,7 +25,7 @@ namespace t_bench {
       StubSelfTest self_test_;
       hal::TeensyClock clock_;
       hal::TeensyGpio gpio_;
-      hal::TeensySpi nrf_spi_{SPI, pins::NRF_CS, nrf24::SPI_CONFIG};
+      hal::TeensySpi nrf_spi_{SPI1, pins::NRF_CS, nrf24::SPI_CONFIG};
       nrf24::Receiver radio_{nrf_spi_, gpio_, clock_, pins::NRF_CE}; 
       
       void onFrame();
