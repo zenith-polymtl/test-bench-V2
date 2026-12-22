@@ -5,7 +5,7 @@
 #include "hal/teensy/teensy_clock.hpp"
 #include "hal/teensy/teensy_gpio.hpp"
 #include "hal/teensy/teensy_spi.hpp"
-#include "hal/teensy/teensy_uart.hpp"
+#include "hal/teensy/teensy_usb_serial.hpp"
 #include "logging/serial_sink.hpp"
 
 namespace {
@@ -14,7 +14,7 @@ namespace {
   hal::TeensySpi nrf_spi{SPI1, t_bench::pins::NRF_CS, nrf24::SPI_CONFIG};
   nrf24::Receiver radio{nrf_spi, teensy_gpio, teensy_clock, t_bench::pins::NRF_CE};
 
-  hal::TeensyUart log_uart{Serial3};
+  hal::TeensyUsbSerial log_uart{Serial};
   logging::SerialSink log_sink{log_uart};
   logging::Logger logger{teensy_clock, log_sink};
 
@@ -24,7 +24,7 @@ namespace {
 }
 
 void setup() {
-  log_uart.begin(t_bench::LOG_BAUD_BPS);
+  // USB `Serial` needs no begin(): the core starts it before setup().
   // Boot greeting with the build time, to confirm the new firmware is the one running.
   LOG_INFO(logger, "hi from the sensor Teensy (built %s %s)", __DATE__, __TIME__);
 
