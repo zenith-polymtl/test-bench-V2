@@ -11,9 +11,7 @@
 namespace {
   hal::TeensyClock teensy_clock;
   hal::TeensyGpio teensy_gpio;
-  hal::TeensySpi nrf_spi{
-      SPI1, t_bench::pins::NRF_CS, nrf24::SPI_CONFIG,
-      hal::SpiBusPins::withMiso(t_bench::pins::SPI1_MISO)};
+  hal::TeensySpi nrf_spi{SPI1, t_bench::pins::NRF_CS, nrf24::SPI_CONFIG, t_bench::pins::SPI1_MISO};
   nrf24::Receiver radio{nrf_spi, teensy_gpio, teensy_clock, t_bench::pins::NRF_CE};
 
   hal::TeensyUsbSerial log_uart{Serial};

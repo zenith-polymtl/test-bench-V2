@@ -30,9 +30,7 @@ namespace t_control {
       hal::TeensyUsbSerial log_uart_{Serial};
       logging::SerialSink log_sink_{log_uart_};
       logging::Logger logger_{clock_, log_sink_};
-      hal::TeensySpi nrf_spi{
-          SPI1, pins::NRF_CS, nrf24::SPI_CONFIG,
-          hal::SpiBusPins::withMiso(pins::SPI1_MISO)};
+      hal::TeensySpi nrf_spi{SPI1, pins::NRF_CS, nrf24::SPI_CONFIG, pins::SPI1_MISO};
       nrf24::Transmitter radio{nrf_spi, gpio_, clock_, pins::NRF_CE};
       shared::RadioStarter radio_starter{radio, clock_, logger_};
       Handshake handshake{radio, clock_, logger_};

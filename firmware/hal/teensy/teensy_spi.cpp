@@ -28,11 +28,8 @@ void TeensySpi::begin() {
     // Rejected: pinMode(OUTPUT) then digitalWrite(HIGH) (CS could pulse Low in between).
     digitalWriteFast(cs_pin_, HIGH);
     pinMode(cs_pin_, OUTPUT);
-    // Alternate pins must be selected BEFORE bus_.begin() so the Teensy 4 SPI library
-    // muxes the right pads (e.g. SPI1 defaults to MISO pin 1, not alternate pin 39).
-    if (bus_pins_.mosi != SpiBusPins::DEFAULT_PIN) bus_.setMOSI(bus_pins_.mosi);
-    if (bus_pins_.miso != SpiBusPins::DEFAULT_PIN) bus_.setMISO(bus_pins_.miso);
-    if (bus_pins_.sck != SpiBusPins::DEFAULT_PIN) bus_.setSCK(bus_pins_.sck);
+    // Must come before begin(), which routes the pins (Teensy 4 SPI library).
+    if (miso_pin_ != DEFAULT_MISO) bus_.setMISO(miso_pin_);
     bus_.begin();
     // A pure read (tx == nullptr) shifts out this fill byte. It is 0 by default; set it
     // explicitly so the ISpi contract ("sends 0x00") doesn't depend on that default.
