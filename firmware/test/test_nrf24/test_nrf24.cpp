@@ -337,6 +337,22 @@ void test_silent_chip_times_out() {
     TEST_ASSERT_EQUAL(TxResult::Idle, radio.update(ack, has_ack));
 }
 
+void test_debug_snapshot_reads_the_link_registers() {
+    Bench b;
+    Transmitter radio(b.spi, b.gpio, b.clock, PIN_CE);
+    startUp(b, radio);
+    b.chip.regs[reg::OBSERVE_TX] = 0x3F;  // 3 lost, 15 retries
+    b.chip.regs[reg::RPD] = 1;
+
+    DebugSnapshot d{};
+    TEST_ASSERT_TRUE(radio.readDebugSnapshot(d));
+    TEST_ASSERT_EQUAL_HEX8(0x3F, d.observe_tx);
+    TEST_ASSERT_EQUAL_HEX8(1, d.rpd);
+    TEST_ASSERT_EQUAL_UINT8(DEFAULT_CONFIG.channel, d.rf_ch);
+    TEST_ASSERT_EQUAL_HEX8(0x01, d.en_aa);
+    TEST_ASSERT_BITS_HIGH(bits::PWR_UP, d.config);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_begin_configures_the_link);
@@ -358,5 +374,6 @@ int main() {
     RUN_TEST(test_max_retries_flushes_before_clearing_and_never_resends);
     RUN_TEST(test_send_is_refused_while_a_packet_is_in_flight);
     RUN_TEST(test_silent_chip_times_out);
+    RUN_TEST(test_debug_snapshot_reads_the_link_registers);
     return UNITY_END();
 }

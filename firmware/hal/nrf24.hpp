@@ -113,6 +113,20 @@ struct Frame {
     uint8_t len;
 };
 
+// Raw registers read for debugging the link (test purposes): which side fails, and how.
+struct DebugSnapshot {
+    uint8_t config;       // PRIM_RX, PWR_UP, CRC
+    uint8_t rf_ch;
+    uint8_t rf_setup;     // data rate, PA level
+    uint8_t status;
+    uint8_t fifo_status;  // TX / RX FIFO empty / full
+    uint8_t observe_tx;   // lost packets (7:4) and retries of the last packet (3:0)
+    uint8_t rpd;          // 1: carrier seen on the channel during the last RX
+    uint8_t en_aa;
+    uint8_t feature;
+    uint8_t dynpd;
+};
+
 // ---------------------------------------------------------------------------
 // Common part of both roles
 // ---------------------------------------------------------------------------
@@ -135,6 +149,10 @@ public:
     // brown-out, unplugged, ...): a reset chip is silently deaf, so the caller should check
     // periodically, treat false as invalid data (SUR-04) and call begin() again.
     bool verifyChip();
+
+    // Reads the registers of DebugSnapshot (a few short SPI frames, no wait). For logs only:
+    // nothing in the link logic depends on it. False if a read was refused.
+    bool readDebugSnapshot(DebugSnapshot& out);
 
 protected:
     enum class Role : uint8_t { Receiver, Transmitter };

@@ -95,6 +95,15 @@ bool Device::verifyChip() {
     return addressMatches(reg::RX_ADDR_P0) && addressMatches(reg::TX_ADDR);
 }
 
+bool Device::readDebugSnapshot(DebugSnapshot& out) {
+    return readRegister(reg::CONFIG, out.config) && readRegister(reg::RF_CH, out.rf_ch) &&
+           readRegister(reg::RF_SETUP, out.rf_setup) && readRegister(reg::STATUS, out.status) &&
+           readRegister(reg::FIFO_STATUS, out.fifo_status) &&
+           readRegister(reg::OBSERVE_TX, out.observe_tx) && readRegister(reg::RPD, out.rpd) &&
+           readRegister(reg::EN_AA, out.en_aa) && readRegister(reg::FEATURE, out.feature) &&
+           readRegister(reg::DYNPD, out.dynpd);
+}
+
 uint8_t Device::configValue() const {
     // 2-byte CRC (TX-03). IRQ sources are left enabled but the IRQ pin is not wired in.
     uint8_t value = bits::EN_CRC | bits::CRC_2_BYTES | bits::PWR_UP;

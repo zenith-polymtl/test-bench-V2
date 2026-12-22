@@ -118,8 +118,9 @@ void test_search_never_gives_up_and_logs_one_summary_per_second() {
     // ~20 Hz (TX-01); the exact count depends on where the timeout and the period line up.
     TEST_ASSERT_UINT32_WITHIN(60, 1150, handshake.sent());
     TEST_ASSERT_EQUAL_UINT(59, b.sink.hits(0));   // at 1 s, 2 s ... 59 s
-    // The summary is the only steady log: no line per try (would be ~1200).
-    TEST_ASSERT_LESS_THAN_UINT(70, b.sink.lines());
+    // Steady logs: the summary and the radio snapshot once per second; no line per try
+    // (would be ~1200).
+    TEST_ASSERT_LESS_THAN_UINT(130, b.sink.lines());
 }
 
 void test_search_ends_on_a_ready_reply() {

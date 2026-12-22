@@ -57,4 +57,19 @@ private:
     uint32_t last_try_ms_ = 0;
 };
 
+// TEST PURPOSES: one log line with the radio's own view of the link, logged next to the
+// "searching" / "waiting" lines until the boards find each other. Hex values, decoded in
+// the PR / test notes: obs = lost packets (high nibble) and retries (low nibble), rpd = 1
+// when a carrier was seen on the channel, fifo bit 0 = RX empty, bit 4 = TX empty.
+inline void logRadioSnapshot(nrf24::Device& radio, logging::Logger& logger) {
+    nrf24::DebugSnapshot d{};
+    if (!radio.readDebugSnapshot(d)) {
+        LOG_WARN(logger, "nRF24 snapshot: read refused");
+        return;
+    }
+    LOG_INFO(logger, "nRF24 cfg=%02x ch=%u rf=%02x st=%02x fifo=%02x obs=%02x rpd=%u aa=%02x ft=%02x dp=%02x",
+             d.config, d.rf_ch, d.rf_setup, d.status, d.fifo_status, d.observe_tx, d.rpd & 1u,
+             d.en_aa, d.feature, d.dynpd);
+}
+
 }  // namespace shared

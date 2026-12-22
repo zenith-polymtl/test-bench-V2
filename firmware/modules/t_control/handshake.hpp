@@ -7,6 +7,7 @@
 #include "protocol/messages.hpp"
 #include "logging/log.hpp"
 #include "modules/shared/interfaces.hpp"
+#include "modules/shared/radio_starter.hpp"
 
 namespace t_control {
 
@@ -68,6 +69,7 @@ namespace t_control {
                 LOG_INFO(logger_, "handshake: searching, %lu sent, %lu acked (%lu s)",
                          static_cast<unsigned long>(sent_), static_cast<unsigned long>(acked_),
                          static_cast<unsigned long>((now_ms - start_ms_) / 1000));
+                shared::logRadioSnapshot(radio_, logger_);   // test purposes
             }
             return state_;
         }

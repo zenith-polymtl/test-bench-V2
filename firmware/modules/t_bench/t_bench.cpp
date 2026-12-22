@@ -58,6 +58,7 @@ namespace t_bench {
     last_wait_log_ms_ = now_ms;
     LOG_INFO(logger_, "waiting for CMD_START (%lu s)",
              static_cast<unsigned long>((now_ms - wait_start_ms_) / 1000));
+    shared::logRadioSnapshot(radio_, logger_);
   }
 
   void Tbench::onFrame() {
