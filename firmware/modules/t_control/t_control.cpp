@@ -15,6 +15,9 @@ namespace t_control {
     nrf_spi.begin();
     if (radio.begin()) LOG_INFO(logger_, "nRF24 ready");
     else LOG_ERROR(logger_, "nRF24 not detected, check the wiring");
+
+    // TEMPORARY, for the hardware test: the real trigger is the start button (PRE-03).
+    handshake.start();
   }
 
   void Tcontrol::loop() {
