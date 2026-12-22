@@ -25,6 +25,8 @@ namespace {
 
 void setup() {
   log_uart.begin(t_bench::LOG_BAUD_BPS);
+  // Boot greeting with the build time, to confirm the new firmware is the one running.
+  LOG_INFO(logger, "hi from the sensor Teensy (built %s %s)", __DATE__, __TIME__);
 
   if (t_bench::pins::isAssigned(t_bench::pins::NRF_CS)
       && t_bench::pins::isAssigned(t_bench::pins::NRF_CE)) {

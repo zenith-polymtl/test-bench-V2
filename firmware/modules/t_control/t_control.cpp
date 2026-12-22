@@ -3,7 +3,11 @@
 namespace t_control {
 
   void Tcontrol::setup() {
-    log_uart_.begin(LOG_BAUD_BPS);   // first, so the lines below can leave
+    // USB `Serial` needs no begin(): the core starts it before setup().
+
+    // Boot greeting with the build time, to confirm the new firmware is the one running.
+    // On USB it stays queued (log.hpp) until a monitor opens the port, so it is not missed.
+    LOG_INFO(logger_, "hi from the control Teensy (built %s %s)", __DATE__, __TIME__);
 
     radio_wired = pins::isAssigned(pins::NRF_CS) 
                && pins::isAssigned(pins::NRF_CE);

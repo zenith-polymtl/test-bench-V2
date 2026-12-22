@@ -6,8 +6,8 @@
 // Rejected: calling Serial.print() directly (it can block when the buffer is full).
 //
 // Which physical port: the HAL's TeensyUart wraps a HardwareSerial (Serial1, Serial2...),
-// e.g. a USB-serial adapter on a UART pair. The Teensy's USB `Serial` is a different type
-// and has no HAL wrapper yet.
+// e.g. a USB-serial adapter on a UART pair; TeensyUsbSerial wraps the Teensy's native USB
+// `Serial` (read on the PC with `pio device monitor`).
 
 #include "hal/uart.hpp"
 #include "logging/log.hpp"
