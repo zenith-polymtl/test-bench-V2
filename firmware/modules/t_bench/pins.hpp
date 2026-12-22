@@ -1,6 +1,7 @@
 #pragma once
-// Pin map of the SENSOR Teensy (motor, sensors, safety). ALL VALUES ARE PLACEHOLDERS
-// (à confirmer): no schematic or wiring table exists yet. Same rules as
+// Pin map of the SENSOR Teensy (motor, sensors, safety). The nRF24 and IMU pins come from the
+// team's pin table (not yet checked on the board); every other value is a placeholder
+// (à confirmer). Same rules as
 // modules/t_control/pins.hpp: constexpr uint8_t per signal, UNASSIGNED by default so IGpio
 // refuses the pin (fail-safe), and each value is confirmed against the real wiring.
 //
@@ -16,12 +17,12 @@ namespace pins {
 constexpr uint8_t UNASSIGNED = hal::GPIO_PIN_COUNT;
 constexpr bool isAssigned(uint8_t pin) { return pin < hal::GPIO_PIN_COUNT; }
 
-// --- nRF24L01 (SPI bus, see hal/nrf24.hpp) ---------------------------------------------
-constexpr uint8_t NRF_CS = UNASSIGNED;  // à confirmer
-constexpr uint8_t NRF_CE = UNASSIGNED;  // à confirmer
+// --- nRF24L01 (SPI1 bus: MOSI 26, SCK 27, MISO 39; see hal/nrf24.hpp) ------------------
+constexpr uint8_t NRF_CS = 38;  // CSN, from the pin table
+constexpr uint8_t NRF_CE = 36;  // from the pin table
 
 // --- Sensors ------------------------------------------------------------------------
-constexpr uint8_t IMU_CS = UNASSIGNED;  // à confirmer; ICM-42688-P on SPI
+constexpr uint8_t IMU_CS = 34;  // ICM-42688-P on SPI1 (shared with the nRF24), from the pin table
 // Load cell ADC: only used if the SPI option is chosen (README: NAU7802 or ADS1256). The
 // NAU7802 is I2C (address 0x2A) and needs no pin here.
 constexpr uint8_t LOAD_CELL_ADC_CS = UNASSIGNED;    // à confirmer; SPI ADC only
