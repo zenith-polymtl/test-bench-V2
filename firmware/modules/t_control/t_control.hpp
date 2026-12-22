@@ -13,6 +13,7 @@
 #include "logging/serial_sink.hpp"
 #include "protocol/messages.hpp"
 #include "modules/shared/interfaces.hpp"
+#include "modules/shared/radio_starter.hpp"
 
 namespace t_control {
   class Tcontrol { 
@@ -31,8 +32,10 @@ namespace t_control {
       logging::Logger logger_{clock_, log_sink_};
       hal::TeensySpi nrf_spi{SPI1, pins::NRF_CS, nrf24::SPI_CONFIG};
       nrf24::Transmitter radio{nrf_spi, gpio_, clock_, pins::NRF_CE};
+      shared::RadioStarter radio_starter{radio, clock_, logger_};
       Handshake handshake{radio, clock_, logger_};
       bool radio_wired = false;
+      bool search_started = false;
   };
 }  // namespace t_control
 

@@ -17,15 +17,18 @@ namespace t_control {
     }
 
     nrf_spi.begin();
-    if (radio.begin()) LOG_INFO(logger_, "nRF24 ready");
-    else LOG_ERROR(logger_, "nRF24 not detected, check the wiring");
-
-    // TEMPORARY, for the hardware test: the real trigger is the start button (PRE-03).
-    handshake.start();
+    // The radio itself is started from loop() by radio_starter, which retries until the
+    // chip answers.
   }
 
   void Tcontrol::loop() {
-    if (radio_wired) {
+    if (radio_wired && radio_starter.update()) {
+      // TEMPORARY, for the hardware test: the search starts as soon as the radio is up and
+      // never gives up. The real trigger is the start button (PRE-03), bounded by ABT-01.
+      if (!search_started) {
+        handshake.start();
+        search_started = true;
+      }
       radio.poll();
       handshake.update(false);
     }

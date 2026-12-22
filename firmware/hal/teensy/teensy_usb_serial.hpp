@@ -18,9 +18,11 @@ namespace hal {
 
 // How long DTR must have been raised before a line is sent. Needed because pyserial (so
 // `pio device monitor`) raises DTR and THEN empties its input buffer when it opens the port:
-// lines sent in between are discarded, and the boot lines were lost that way (seen on the
-// board). The Teensy core waits 15 ms for the same reason (`operator bool`, usb_serial.h);
-// 50 ms adds margin, still unnoticeable for a debug log. Provisional, not a requirement.
+// lines sent in between are discarded (read in pyserial's serialposix.py; the gap measured
+// about 1 ms on macOS). Lost boot lines were seen on the board, but another monitor had the
+// port open at the time, so this race is not proven to be their cause. The Teensy core
+// waits 15 ms for the same reason (`operator bool`, usb_serial.h); 50 ms adds margin, still
+// unnoticeable for a debug log. Provisional, not a requirement.
 constexpr uint32_t USB_DTR_SETTLE_MS = 50;
 
 class TeensyUsbSerial : public IUart {

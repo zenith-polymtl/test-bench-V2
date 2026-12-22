@@ -9,8 +9,8 @@ namespace t_bench {
       return;
     }
 
-    if (radio_.begin()) LOG_INFO(logger_, "nRF24 ready");
-    else LOG_ERROR(logger_, "nRF24 not detected, check the wiring");
+    // The radio itself is started from poll() by radio_starter_, which retries until the
+    // chip answers (test purposes: no reset needed after fixing the wiring).
   }
 
   void Tbench::poll() {
@@ -20,8 +20,8 @@ namespace t_bench {
   }
 
   void Tbench::pollRadio() {
-      if (!radio_wired_) return;
-      radio_.poll();   
+      if (!radio_wired_ || !radio_starter_.update()) return;
+      radio_.poll();
 
       nrf24::Frame frames[nrf24::FIFO_DEPTH];
       const size_t n = radio_.receive(frames);
@@ -40,9 +40,28 @@ namespace t_bench {
           if (msg.hdr.type == static_cast<uint8_t>(protocol::MsgType::CMD_START))
               onFrame();
       }
+      logWaiting();   // after the frames: no "waiting" line in the pass that found us
+  }
+
+  // TEST PURPOSES: until the controller finds us, say once per WAIT_LOG_PERIOD_MS that the
+  // bench is alive and listening. Silent afterwards (each CMD_START is logged by onFrame()).
+  void Tbench::logWaiting() {
+    if (cmd_start_seen_) return;
+    const uint32_t now_ms = clock_.nowMs();
+    if (!waiting_started_) {
+      waiting_started_ = true;
+      wait_start_ms_ = now_ms;
+      last_wait_log_ms_ = now_ms;
+      return;
+    }
+    if (now_ms - last_wait_log_ms_ < WAIT_LOG_PERIOD_MS) return;   // unsigned subtraction
+    last_wait_log_ms_ = now_ms;
+    LOG_INFO(logger_, "waiting for CMD_START (%lu s)",
+             static_cast<unsigned long>((now_ms - wait_start_ms_) / 1000));
   }
 
   void Tbench::onFrame() {
+    cmd_start_seen_ = true;
     LOG_INFO(logger_, "CMD_START received");
     self_test_.poll(result_);
     LOG_INFO(logger_, "self-test %s (fail_mask=0x%04x)", result_.passed ? "passed" : "FAILED",

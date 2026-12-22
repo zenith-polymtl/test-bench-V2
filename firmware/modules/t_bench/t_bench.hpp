@@ -7,6 +7,7 @@
 #include "hal/nrf24.hpp"
 #include "logging/log.hpp"
 #include "protocol/messages.hpp"
+#include "modules/shared/radio_starter.hpp"
 
 namespace t_bench {
   // Baud rate of the debug log. Provisional: not a requirement, any rate the adapter supports.
@@ -19,6 +20,10 @@ namespace t_bench {
   // later and describe a state that no longer holds.
   constexpr uint32_t HSK_RESP_RETRY_WINDOW_MS = 500;
 
+  // How often "waiting for CMD_START" is logged until the first one arrives. Provisional,
+  // test only, not a requirement.
+  constexpr uint32_t WAIT_LOG_PERIOD_MS = 1000;
+
   class Tbench {
     public:
       Tbench(nrf24::Receiver& radio,
@@ -28,7 +33,8 @@ namespace t_bench {
              : radio_(radio),
                clock_(clock),
                logger_(logger),
-               self_test_(self_test)
+               self_test_(self_test),
+               radio_starter_(radio, clock, logger)
       {}
       void setup();
       void poll();
@@ -38,8 +44,13 @@ namespace t_bench {
       hal::IClock& clock_;
       logging::Logger& logger_;
       ISelfTest& self_test_;
+      shared::RadioStarter radio_starter_;
 
       bool radio_wired_ = false;
+      bool cmd_start_seen_ = false;     // the controller found us at least once
+      bool waiting_started_ = false;
+      uint32_t wait_start_ms_ = 0;
+      uint32_t last_wait_log_ms_ = 0;
       SelfTestResult result_ = {};
 
       protocol::HskResp pending_resp_ = {};
@@ -48,6 +59,7 @@ namespace t_bench {
       uint32_t resp_pending_since_ms_ = 0;
 
       void pollRadio();
+      void logWaiting();
       void trySendResp();
       void onFrame();
   };
