@@ -2,8 +2,6 @@
 
 namespace t_bench {
   void Tbench::setup() {
-    log_uart_.begin(LOG_BAUD_BPS);   // first, so the lines below can leave
-
     radio_wired_ = pins::isAssigned(pins::NRF_CS)
                && pins::isAssigned(pins::NRF_CE);
     if (!radio_wired_) {
@@ -11,7 +9,6 @@ namespace t_bench {
       return;
     }
 
-    nrf_spi_.begin();
     if (radio_.begin()) LOG_INFO(logger_, "nRF24 ready");
     else LOG_ERROR(logger_, "nRF24 not detected, check the wiring");
   }
