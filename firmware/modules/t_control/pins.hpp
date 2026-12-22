@@ -1,6 +1,6 @@
 #pragma once
-// Pin map of the CONTROL Teensy (operator interface). ALL VALUES ARE PLACEHOLDERS
-// (à confirmer): no schematic or wiring table exists yet.
+// Pin map of the CONTROL Teensy (operator interface). The nRF24 pins come from the team's pin
+// table (not yet checked on the board); every other value is a placeholder (à confirmer).
 //
 // Choices (AGENTS.md: "Document implementation choices")
 //   Chosen: one `constexpr uint8_t` per signal, in one header per board.
@@ -24,9 +24,9 @@ constexpr uint8_t UNASSIGNED = hal::GPIO_PIN_COUNT;
 constexpr bool isAssigned(uint8_t pin) { return pin < hal::GPIO_PIN_COUNT; }
 
 // --- nRF24L01 (SPI bus, see hal/nrf24.hpp) ---------------------------------------------
-// MOSI / MISO / SCK are fixed by the SPI port chosen in the module, not listed here.
-constexpr uint8_t NRF_CS = UNASSIGNED;  // à confirmer
-constexpr uint8_t NRF_CE = UNASSIGNED;  // à confirmer
+// SPI1 bus (MOSI 26, SCK 27, MISO 39), chosen in the module, not listed here.
+constexpr uint8_t NRF_CS = 38;  // CSN, from the pin table
+constexpr uint8_t NRF_CE = 23;  // from the pin table
 // No IRQ pin: the driver polls STATUS over SPI.
 
 // --- Operator inputs ----------------------------------------------------------------
