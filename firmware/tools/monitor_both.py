@@ -133,8 +133,11 @@ def main():
 
             if line is not None:
                 for pattern, name in HELLO_NAMES:
-                    if pattern.search(line):
+                    if pattern.search(line) and names.get(serial_number) != name:
                         names[serial_number] = name
+                        # In the log too: which physical board runs which firmware.
+                        out.put((serial_number, None, "--- board %s is %s"
+                                 % (serial_number, name)))
             name = names.get(serial_number, serial_number)
             stamp = datetime.datetime.now().strftime("%H:%M:%S.%f")[:-3]
             text = line if line is not None else event
