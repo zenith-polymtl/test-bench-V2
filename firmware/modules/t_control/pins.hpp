@@ -24,7 +24,9 @@ constexpr uint8_t UNASSIGNED = hal::GPIO_PIN_COUNT;
 constexpr bool isAssigned(uint8_t pin) { return pin < hal::GPIO_PIN_COUNT; }
 
 // --- nRF24L01 (SPI bus, see hal/nrf24.hpp) ---------------------------------------------
-// SPI1 bus (MOSI 26, SCK 27, MISO 39), chosen in the module, not listed here.
+// SPI1 bus (MOSI 26, SCK 27, MISO 39), chosen in the module. On Teensy 4.1, SPI1 defaults
+// to MISO pin 1; pin 39 is the alternate and must be selected explicitly.
+constexpr uint8_t SPI1_MISO = 39;
 constexpr uint8_t NRF_CS = 38;  // CSN, from the pin table
 constexpr uint8_t NRF_CE = 23;  // from the pin table
 // No IRQ pin: the driver polls STATUS over SPI.

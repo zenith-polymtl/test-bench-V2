@@ -18,6 +18,8 @@ constexpr uint8_t UNASSIGNED = hal::GPIO_PIN_COUNT;
 constexpr bool isAssigned(uint8_t pin) { return pin < hal::GPIO_PIN_COUNT; }
 
 // --- nRF24L01 (SPI1 bus: MOSI 26, SCK 27, MISO 39; see hal/nrf24.hpp) ------------------
+// On Teensy 4.1, SPI1 defaults to MISO pin 1; pin 39 is the alternate and must be selected.
+constexpr uint8_t SPI1_MISO = 39;
 constexpr uint8_t NRF_CS = 38;  // CSN, from the pin table
 constexpr uint8_t NRF_CE = 36;  // from the pin table
 
